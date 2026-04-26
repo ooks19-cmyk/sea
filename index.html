@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>동물 친구들 팡팡!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+
+        body {
+            /* 둥글둥글하고 귀여운 폰트 적용 */
+            font-family: 'Jua', sans-serif;
+            background-color: #fefce8; /* 아주 연한 노란색 바탕 */
+            touch-action: manipulation; /* 모바일에서 더블탭 줌 방지 */
+        }
+
+        /* 카드가 등장할 때 통통 튀는 애니메이션 */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.5) translateY(20px); }
+            70% { transform: scale(1.1) translateY(-5px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .animate-pop {
+            animation: popIn 0.5s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+        }
+
+        /* 숫자 버튼 누를 때 효과 */
+        .btn-press:active {
+            transform: scale(0.9);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-8 px-4">
+
+    <!-- 상단 타이틀 -->
+    <header class="text-center mb-8">
+        <h1 class="text-4xl md:text-5xl text-orange-500 drop-shadow-md mb-2">🎈 동물 친구들 팡팡 🎈</h1>
+        <p class="text-xl text-gray-600 mb-4">숫자를 눌러서 동물을 불러봐요!</p>
+
+        <!-- 퀴즈 버튼 및 퀴즈 상태 표시 영역 추가 -->
+        <button onclick="startQuiz()" class="bg-purple-500 hover:bg-purple-600 text-white text-2xl font-bold py-3 px-8 rounded-full shadow-lg transition-transform transform hover:scale-105 active:scale-95 mb-4">
+            🎯 퀴즈 시작하기
+        </button>
+        <div id="quiz-message" class="hidden text-2xl md:text-3xl font-bold text-purple-700 bg-purple-100 py-3 px-6 rounded-2xl border-4 border-purple-300 animate-pulse">
+            <!-- 퀴즈 메시지가 들어갈 곳 -->
+        </div>
+    </header>
+
+    <!-- 숫자 버튼 영역 -->
+    <div class="grid grid-cols-3 gap-4 mb-12 max-w-md w-full">
+        <!-- JS에서 버튼을 동적으로 생성합니다 -->
+        <div id="button-container" class="contents"></div>
+    </div>
+
+    <!-- 동물 카드가 표시될 영역 (최대 3개) -->
+    <div id="card-container" class="flex flex-row justify-center items-center gap-4 w-full h-72 flex-wrap">
+        <!-- 카드가 이곳에 추가됩니다 -->
+    </div>
+
+    <script>
+        // 동물 데이터 세트
+        const animalData = [
+            { num: 1, emoji: '🐶', name: '강아지', color: 'border-blue-300', bg: 'bg-blue-50' },
+            { num: 2, emoji: '🐱', name: '고양이', color: 'border-pink-300', bg: 'bg-pink-50' },
+            { num: 3, emoji: '🐰', name: '토끼',   color: 'border-red-300', bg: 'bg-red-50' },
+            { num: 4, emoji: '🐻', name: '곰',     color: 'border-amber-500', bg: 'bg-amber-50' },
+            { num: 5, emoji: '🐷', name: '돼지',   color: 'border-rose-400', bg: 'bg-rose-50' },
+            { num: 6, emoji: '🐯', name: '호랑이', color: 'border-orange-400', bg: 'bg-orange-50' },
+            { num: 7, emoji: '🐥', name: '병아리', color: 'border-yellow-400', bg: 'bg-yellow-50' },
+            { num: 8, emoji: '🐸', name: '개구리', color: 'border-green-400', bg: 'bg-green-50' },
+            { num: 9, emoji: '🐵', name: '원숭이', color: 'border-amber-700', bg: 'bg-orange-100' },
+        ];
+
+        // 화면에 보여질 카드 배열 (최대 3개 유지)
+        let displayedCards = [];
+
+        // 퀴즈 모드 상태 변수 추가
+        let isQuizMode = false;
+        let currentQuizAnimal = null;
+
+        // 초기 세팅: 버튼 생성
+        function init() {
+            const btnContainer = document.getElementById('button-container');
+            
+            animalData.forEach(animal => {
+                const btn = document.createElement('button');
+                btn.className = `btn-press bg-white text-3xl font-bold py-4 rounded-2xl shadow-lg border-b-4 border-gray-200 hover:bg-gray-50 transition-colors text-gray-700`;
+                btn.innerHTML = `${animal.num} <span class="text-2xl">${animal.emoji}</span>`;
+                btn.onclick = () => handleNumberClick(animal);
+                btnContainer.appendChild(btn);
+            });
+        }
+
+        // 숫자 버튼 클릭 시 실행
+        function handleNumberClick(animal) {
+            // 퀴즈 모드일 때의 특별 동작
+            if (isQuizMode) {
+                if (animal.num === currentQuizAnimal.num) {
+                    // 정답을 맞췄을 때
+                    speakName(`우와! 정답이에요! ${animal.name} 맞아요!`);
+                    isQuizMode = false;
+                    document.getElementById('quiz-message').classList.add('hidden');
+                    
+                    // 정답 동물 카드만 화면에 크게 보여주기
+                    displayedCards = [{ ...animal, id: Date.now() }];
+                    renderCards();
+                } else {
+                    // 틀렸을 때
+                    speakName(`아니에요. ${animal.name} 말고, ${currentQuizAnimal.name} 찾아보세요!`);
+                    
+                    // 틀렸다는 표시로 카드 영역 살짝 흔들기
+                    const container = document.getElementById('card-container');
+                    container.classList.add('animate-bounce');
+                    setTimeout(() => container.classList.remove('animate-bounce'), 500);
+                }
+                return; // 퀴즈 모드 중에는 일반 동물 추가 로직은 건너뜀
+            }
+
+            // 고유 ID 생성 (애니메이션 재적용을 위해 필요)
+            const newCard = { ...animal, id: Date.now() };
+            
+            // 배열에 추가
+            displayedCards.push(newCard);
+
+            // 최대 3개까지만 유지 (4개가 되면 제일 앞의 것을 제거)
+            if (displayedCards.length > 3) {
+                displayedCards.shift();
+            }
+
+            // 화면 다시 그리기
+            renderCards();
+
+            // (보너스 기능) 동물 이름 읽어주기
+            speakName(animal.name);
+        }
+
+        // 카드 화면에 그리기
+        function renderCards() {
+            const cardContainer = document.getElementById('card-container');
+            cardContainer.innerHTML = ''; // 기존 카드 지우기
+
+            displayedCards.forEach(card => {
+                const cardEl = document.createElement('div');
+                // 카드 스타일 정의 (둥글고 크게!)
+                cardEl.className = `animate-pop ${card.bg} border-4 ${card.color} rounded-[2rem] shadow-xl p-4 flex flex-col items-center justify-center w-36 h-48 md:w-48 md:h-64`;
+                
+                // 이모티콘 영역
+                const emojiEl = document.createElement('div');
+                emojiEl.className = 'text-6xl md:text-8xl mb-2 drop-shadow-md';
+                emojiEl.innerText = card.emoji;
+
+                // 이름 영역
+                const nameEl = document.createElement('div');
+                nameEl.className = 'text-3xl md:text-5xl font-bold text-gray-800 tracking-wider';
+                nameEl.innerText = card.name;
+
+                cardEl.appendChild(emojiEl);
+                cardEl.appendChild(nameEl);
+                cardContainer.appendChild(cardEl);
+            });
+        }
+
+        // 음성 합성(TTS) 기능 - 아이들이 더 재밌어하도록!
+        function speakName(text) {
+            // 브라우저가 SpeechSynthesis를 지원하는지 확인
+            if ('speechSynthesis' in window) {
+                // 현재 말하고 있는 것이 있으면 취소
+                window.speechSynthesis.cancel();
+                
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'ko-KR'; // 한국어
+                utterance.rate = 0.8;     // 아이들이 듣기 좋게 살짝 느리게
+                utterance.pitch = 1.2;    // 살짝 높은 톤으로 친근하게
+                
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // 퀴즈 시작 함수
+        function startQuiz() {
+            // 랜덤으로 동물 하나 선택
+            const randomIndex = Math.floor(Math.random() * animalData.length);
+            currentQuizAnimal = animalData[randomIndex];
+            isQuizMode = true;
+
+            // 퀴즈에 집중하도록 기존 카드 비우기
+            displayedCards = [];
+            renderCards();
+
+            // UI 업데이트 (문제 텍스트 표시)
+            const msgEl = document.getElementById('quiz-message');
+            msgEl.innerText = `❓ [ ${currentQuizAnimal.name} ] 은(는) 몇 번일까요?`;
+            msgEl.classList.remove('hidden');
+
+            // 문제 읽어주기
+            speakName(`${currentQuizAnimal.name} 은, 몇 번일까요? 알맞은 숫자를 눌러보세요!`);
+        }
+
+        // 프로그램 시작 및 키보드 이벤트 등록
+        window.onload = () => {
+            init();
+
+            // 키보드 숫자 키 입력 감지 기능 추가
+            window.addEventListener('keydown', (event) => {
+                const key = event.key;
+                // 입력된 키가 1~9 사이의 숫자인지 확인
+                if (key >= '1' && key <= '9') {
+                    const animalNum = parseInt(key, 10);
+                    const selectedAnimal = animalData.find(a => a.num === animalNum);
+                    
+                    if (selectedAnimal) {
+                        handleNumberClick(selectedAnimal);
+                    }
+                }
+            });
+        };
+    </script>
+</body>
+</html>
